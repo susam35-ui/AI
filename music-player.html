@@ -1,0 +1,915 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>讓AI解決我的生活大小事_音樂播放器</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: "Microsoft JhengHei", sans-serif;
+    background: linear-gradient(135deg, #111827, #312e81, #581c87);
+    color: white;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.player {
+    width: 100%;
+    max-width: 850px;
+    padding: 30px;
+    border-radius: 25px;
+    background: rgba(255,255,255,0.10);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 15px 50px rgba(0,0,0,0.35);
+    border: 1px solid rgba(255,255,255,0.18);
+}
+
+h1 {
+    text-align: center;
+    font-size: clamp(23px, 4vw, 34px);
+    color: #facc15;
+    margin: 5px 0 12px;
+}
+
+.subtitle {
+    text-align: center;
+    color: #ddd6fe;
+    margin-bottom: 25px;
+}
+
+.status {
+    text-align: center;
+    font-size: 14px;
+    color: #86efac;
+    margin-bottom: 18px;
+}
+
+select {
+    width: 100%;
+    padding: 15px;
+    font-size: 17px;
+    border-radius: 12px;
+    border: none;
+    background: #f8fafc;
+    color: #1e293b;
+    margin-bottom: 15px;
+}
+
+button {
+    border: none;
+    border-radius: 12px;
+    padding: 13px 20px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+button:hover {
+    transform: scale(1.04);
+    filter: brightness(1.1);
+}
+
+.play {
+    background: #facc15;
+    color: #312e81;
+}
+
+.control {
+    background: #6366f1;
+    color: white;
+}
+
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin: 15px 0;
+}
+
+.wave-area {
+    margin: 25px 0;
+    background: rgba(0,0,0,0.2);
+    border-radius: 15px;
+    padding: 10px;
+}
+
+canvas {
+    width: 100%;
+    height: 110px;
+    display: block;
+}
+
+.song-name {
+    text-align: center;
+    font-size: 19px;
+    color: #fef08a;
+    margin: 15px 0;
+    overflow-wrap: anywhere;
+}
+
+.lyrics-box {
+    min-height: 270px;
+    max-height: 390px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 15px 5px;
+}
+
+.lyric {
+    width: 100%;
+    padding: 7px 3px;
+    font-size: 19px;
+    line-height: 1.6;
+    color: #c4b5fd;
+    opacity: 0.3;
+    transition: opacity 0.3s;
+    overflow-wrap: anywhere;
+}
+
+.lyric.prev {
+    opacity: 0.35;
+    filter: blur(0.3px);
+}
+
+.lyric.next {
+    opacity: 0.35;
+    filter: blur(0.3px);
+}
+
+.lyric.current {
+    font-size: clamp(23px, 4vw, 30px);
+    font-weight: bold;
+    color: #facc15;
+    opacity: 1;
+    text-shadow: 0 0 15px rgba(250,204,21,0.5);
+}
+
+.lyric.empty {
+    visibility: hidden;
+}
+
+.time-area {
+    display: flex;
+    justify-content: space-between;
+    color: #ddd6fe;
+    font-size: 14px;
+    margin-top: 10px;
+}
+
+input[type=range] {
+    width: 100%;
+    accent-color: #facc15;
+    cursor: pointer;
+}
+
+.volume {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.volume input {
+    flex: 1;
+}
+
+.footer {
+    text-align: center;
+    color: #c4b5fd;
+    font-size: 13px;
+    margin-top: 25px;
+}
+
+audio {
+    display: none;
+}
+
+@media(max-width:500px) {
+    .player {
+        padding: 20px 15px;
+    }
+
+    .lyric {
+        font-size: 16px;
+    }
+
+    .lyric.current {
+        font-size: 23px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="player">
+
+    <h1>🎵 讓AI解決我的生活大小事</h1>
+    <div class="subtitle">✨ 專屬雲端音樂播放器 ✨</div>
+
+    <div class="status" id="status">
+        正在連接 GitHub 音樂資料庫...
+    </div>
+
+    <select id="songSelect">
+        <option value="">正在讀取歌曲...</option>
+    </select>
+
+    <div class="song-name" id="songName">
+        🎧 請選擇一首歌曲
+    </div>
+
+    <div class="wave-area">
+        <canvas id="wave"></canvas>
+    </div>
+
+    <div class="buttons">
+        <button class="control" id="prevBtn">⏮ 上一首</button>
+        <button class="play" id="playBtn">▶ 播放歌曲</button>
+        <button class="control" id="nextBtn">⏭ 下一首</button>
+    </div>
+
+    <div class="time-area">
+        <span id="currentTime">00:00</span>
+        <span id="duration">00:00</span>
+    </div>
+
+    <input type="range" id="progress"
+           min="0" max="100" value="0">
+
+    <div class="volume">
+        🔊 音量
+        <input type="range" id="volume"
+               min="0" max="1" step="0.01" value="0.8">
+    </div>
+
+    <div class="lyrics-box" id="lyrics">
+        <div class="lyric current">
+            讓音樂陪伴你的每一天 ❤️
+        </div>
+    </div>
+
+    <div class="footer">
+        GitHub：susam35-ui / AI<br>
+        MP3 音樂 × SRT 同步歌詞
+    </div>
+
+</div>
+
+<audio id="audio" crossorigin="anonymous"></audio>
+
+<script>
+
+// =====================================
+// 1. GitHub 資料設定
+// =====================================
+
+const OWNER = "susam35-ui";
+const REPO = "AI";
+
+const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
+
+let songs = [];
+let lyricsData = [];
+let currentIndex = -1;
+
+const audio = document.getElementById("audio");
+const songSelect = document.getElementById("songSelect");
+const playBtn = document.getElementById("playBtn");
+const statusText = document.getElementById("status");
+const lyricsBox = document.getElementById("lyrics");
+
+
+// =====================================
+// 2. 讀取 GitHub 所有 MP3、SRT
+// =====================================
+
+async function loadGitHubFiles() {
+
+    try {
+
+        statusText.textContent = "📡 正在搜尋 GitHub 檔案...";
+
+        const repoResponse = await fetch(API);
+
+        if (!repoResponse.ok) {
+            throw new Error("無法讀取 GitHub 儲存庫");
+        }
+
+        const repoInfo = await repoResponse.json();
+
+        const branch = repoInfo.default_branch;
+
+        const treeResponse = await fetch(
+            `${API}/git/trees/${encodeURIComponent(branch)}?recursive=1`
+        );
+
+        if (!treeResponse.ok) {
+            throw new Error("無法讀取 GitHub 檔案清單");
+        }
+
+        const treeData = await treeResponse.json();
+
+        if (treeData.truncated) {
+            throw new Error("GitHub 檔案清單過大，無法完整讀取");
+        }
+
+        const files = treeData.tree.filter(
+            item => item.type === "blob"
+        );
+
+        const mp3Files = files.filter(
+            item => item.path.toLowerCase().endsWith(".mp3")
+        );
+
+        const srtFiles = files.filter(
+            item => item.path.toLowerCase().endsWith(".srt")
+        );
+
+        if (mp3Files.length === 0) {
+            statusText.textContent = "⚠️ 找不到 MP3 歌曲";
+            return;
+        }
+
+        songs = mp3Files.map(file => {
+
+            const srtPath = file.path.replace(/\.mp3$/i, ".srt");
+
+            const matchingSrt = srtFiles.find(
+                srt => srt.path.toLowerCase() === srtPath.toLowerCase()
+            );
+
+            return {
+                name: file.path.split("/").pop().replace(/\.mp3$/i, ""),
+                path: file.path,
+                url: `https://raw.githubusercontent.com/${OWNER}/${REPO}/${encodeURIComponent(branch)}/${file.path.split("/").map(encodeURIComponent).join("/")}`,
+                srtPath: matchingSrt ? matchingSrt.path : null,
+                srtUrl: matchingSrt
+                    ? `https://raw.githubusercontent.com/${OWNER}/${REPO}/${encodeURIComponent(branch)}/${matchingSrt.path.split("/").map(encodeURIComponent).join("/")}`
+                    : null
+            };
+
+        });
+
+        songs.sort((a, b) =>
+            a.path.localeCompare(b.path, "zh-Hant")
+        );
+
+        songSelect.innerHTML = "";
+
+        songs.forEach((song, index) => {
+
+            const option = document.createElement("option");
+
+            option.value = index;
+            option.textContent = song.name;
+
+            songSelect.appendChild(option);
+
+        });
+
+        statusText.textContent =
+            `✅ 成功讀取 ${songs.length} 首歌曲`;
+
+        selectSong(0);
+
+    } catch (error) {
+
+        statusText.textContent =
+            "❌ 讀取失敗：" + error.message;
+
+        console.error(error);
+
+    }
+
+}
+
+
+// =====================================
+// 3. 選擇歌曲
+// =====================================
+
+songSelect.addEventListener("change", () => {
+
+    selectSong(Number(songSelect.value));
+
+});
+
+
+async function selectSong(index) {
+
+    if (index < 0 || index >= songs.length) return;
+
+    currentIndex = index;
+
+    const song = songs[index];
+
+    audio.pause();
+
+    audio.src = song.url;
+    audio.load();
+
+    document.getElementById("songName").textContent =
+        "🎵 " + song.name;
+
+    playBtn.textContent = "▶ 播放歌曲";
+
+    lyricsData = [];
+
+    lyricsBox.innerHTML = "";
+
+    if (song.srtUrl) {
+
+        try {
+
+            const response = await fetch(song.srtUrl);
+
+            if (!response.ok) {
+                throw new Error("SRT 讀取失敗");
+            }
+
+            const srtText = await response.text();
+
+            lyricsData = parseSRT(srtText);
+
+            if (lyricsData.length === 0) {
+                showNoLyrics("SRT 沒有可用的歌詞");
+            } else {
+                renderLyrics(-1);
+            }
+
+            statusText.textContent =
+                `🎶 ${song.name}｜已載入 ${lyricsData.length} 段歌詞`;
+
+        } catch (error) {
+
+            showNoLyrics("歌詞讀取失敗");
+
+            statusText.textContent =
+                "⚠️ 歌曲可播放，但歌詞讀取失敗";
+
+        }
+
+    } else {
+
+        showNoLyrics("這首歌曲沒有對應的 SRT 歌詞");
+
+        statusText.textContent =
+            "🎵 歌曲已載入，沒有找到對應歌詞";
+
+    }
+
+}
+
+
+function showNoLyrics(message) {
+
+    lyricsBox.innerHTML = "";
+
+    const div = document.createElement("div");
+
+    div.className = "lyric current";
+    div.textContent = message;
+
+    lyricsBox.appendChild(div);
+
+}
+
+
+// =====================================
+// 4. SRT 歌詞解析
+// =====================================
+
+function parseSRT(text) {
+
+    text = text.replace(/^\uFEFF/, "");
+
+    const blocks = text.trim().split(/\r?\n\s*\r?\n/);
+
+    const result = [];
+
+    blocks.forEach(block => {
+
+        const lines = block.split(/\r?\n/);
+
+        const timeLineIndex = lines.findIndex(
+            line => line.includes("-->")
+        );
+
+        if (timeLineIndex === -1) return;
+
+        const timeLine = lines[timeLineIndex];
+
+        const times = timeLine.split("-->");
+
+        const start = timeToSeconds(times[0].trim());
+        const end = timeToSeconds(times[1].trim());
+
+        const content = lines
+            .slice(timeLineIndex + 1)
+            .join("\n")
+            .trim();
+
+        if (
+            Number.isFinite(start) &&
+            Number.isFinite(end) &&
+            content
+        ) {
+
+            result.push({
+                start,
+                end,
+                text: content
+            });
+
+        }
+
+    });
+
+    return result.sort((a, b) => a.start - b.start);
+
+}
+
+
+function timeToSeconds(time) {
+
+    const match = time.match(
+        /(\d{2}):(\d{2}):(\d{2})[,.](\d{1,3})/
+    );
+
+    if (!match) return NaN;
+
+    const ms = Number(match[4].padEnd(3, "0"));
+
+    return Number(match[1]) * 3600 +
+           Number(match[2]) * 60 +
+           Number(match[3]) +
+           ms / 1000;
+
+}
+
+
+// =====================================
+// 5. 顯示目前歌詞及前後各兩句
+// =====================================
+
+function renderLyrics(current) {
+
+    lyricsBox.innerHTML = "";
+
+    for (let i = current - 2; i <= current + 2; i++) {
+
+        const div = document.createElement("div");
+
+        div.className = "lyric";
+
+        if (i < 0 || i >= lyricsData.length) {
+
+            div.classList.add("empty");
+
+            div.textContent = " ";
+
+        } else {
+
+            div.textContent = lyricsData[i].text;
+
+            if (i === current) {
+                div.classList.add("current");
+            } else if (i < current) {
+                div.classList.add("prev");
+            } else {
+                div.classList.add("next");
+            }
+
+        }
+
+        lyricsBox.appendChild(div);
+
+    }
+
+}
+
+
+function updateLyrics() {
+
+    if (!lyricsData.length) return;
+
+    const time = audio.currentTime;
+
+    let index = -1;
+
+    // 找出目前時間所對應的歌詞
+    for (let i = 0; i < lyricsData.length; i++) {
+
+        if (
+            time >= lyricsData[i].start &&
+            time < lyricsData[i].end
+        ) {
+
+            index = i;
+            break;
+
+        }
+
+    }
+
+    if (index !== -1 && index !== lastLyricIndex) {
+
+        lastLyricIndex = index;
+
+        renderLyrics(index);
+
+    }
+
+}
+
+let lastLyricIndex = -1;
+
+
+// =====================================
+// 6. 播放及暫停
+// =====================================
+
+playBtn.addEventListener("click", async () => {
+
+    if (!audio.src) return;
+
+    try {
+
+        if (audio.paused) {
+
+            if (!audioContext) {
+                initWave();
+            }
+
+            await audioContext.resume();
+
+            await audio.play();
+
+            playBtn.textContent = "⏸ 暫停歌曲";
+
+        } else {
+
+            audio.pause();
+
+            playBtn.textContent = "▶ 繼續播放";
+
+        }
+
+    } catch (error) {
+
+        statusText.textContent =
+            "❌ 播放失敗，請檢查 MP3 檔案及網路";
+
+    }
+
+});
+
+audio.addEventListener("ended", () => {
+
+    playBtn.textContent = "▶ 播放歌曲";
+
+    if (currentIndex < songs.length - 1) {
+        selectSong(currentIndex + 1);
+    }
+
+});
+
+audio.addEventListener("timeupdate", () => {
+
+    updateLyrics();
+
+    document.getElementById("currentTime").textContent =
+        formatTime(audio.currentTime);
+
+    document.getElementById("duration").textContent =
+        formatTime(audio.duration);
+
+    if (audio.duration) {
+
+        document.getElementById("progress").value =
+            audio.currentTime / audio.duration * 100;
+
+    }
+
+});
+
+audio.addEventListener("play", () => {
+    playBtn.textContent = "⏸ 暫停歌曲";
+});
+
+audio.addEventListener("pause", () => {
+    playBtn.textContent = "▶ 繼續播放";
+});
+
+
+// =====================================
+// 7. 上一首、下一首
+// =====================================
+
+document.getElementById("prevBtn").onclick = () => {
+
+    if (songs.length === 0) return;
+
+    const index =
+        (currentIndex - 1 + songs.length) % songs.length;
+
+    songSelect.value = index;
+
+    selectSong(index);
+
+};
+
+document.getElementById("nextBtn").onclick = () => {
+
+    if (songs.length === 0) return;
+
+    const index =
+        (currentIndex + 1) % songs.length;
+
+    songSelect.value = index;
+
+    selectSong(index);
+
+};
+
+
+// =====================================
+// 8. 時間軸及音量
+// =====================================
+
+document.getElementById("progress").addEventListener(
+    "input", event => {
+
+        if (audio.duration) {
+
+            audio.currentTime =
+                event.target.value / 100 * audio.duration;
+
+            updateLyrics();
+
+        }
+
+    }
+);
+
+document.getElementById("volume").addEventListener(
+    "input", event => {
+
+        audio.volume = Number(event.target.value);
+
+    }
+);
+
+audio.volume = 0.8;
+
+
+function formatTime(seconds) {
+
+    if (!Number.isFinite(seconds)) return "00:00";
+
+    const min = Math.floor(seconds / 60);
+    const sec = Math.floor(seconds % 60);
+
+    return String(min).padStart(2, "0") + ":" +
+           String(sec).padStart(2, "0");
+
+}
+
+
+// =====================================
+// 9. 動態音訊波形
+// =====================================
+
+let audioContext = null;
+let analyser = null;
+let source = null;
+let animationId = null;
+
+function initWave() {
+
+    audioContext = new (
+        window.AudioContext ||
+        window.webkitAudioContext
+    )();
+
+    analyser = audioContext.createAnalyser();
+
+    analyser.fftSize = 128;
+
+    source = audioContext.createMediaElementSource(audio);
+
+    source.connect(analyser);
+
+    analyser.connect(audioContext.destination);
+
+    drawWave();
+
+}
+
+
+function drawWave() {
+
+    const canvas = document.getElementById("wave");
+
+    const ctx = canvas.getContext("2d");
+
+    const dpr = window.devicePixelRatio || 1;
+
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+
+    if (
+        canvas.width !== Math.round(width * dpr) ||
+        canvas.height !== Math.round(height * dpr)
+    ) {
+
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const data = new Uint8Array(analyser.frequencyBinCount);
+
+    function animate() {
+
+        animationId = requestAnimationFrame(animate);
+
+        analyser.getByteFrequencyData(data);
+
+        ctx.clearRect(0, 0, width, height);
+
+        const barWidth = width / data.length;
+
+        for (let i = 0; i < data.length; i++) {
+
+            const value = data[i] / 255;
+
+            const barHeight = Math.max(
+                3,
+                value * height * 0.9
+            );
+
+            const x = i * barWidth;
+
+            const y = (height - barHeight) / 2;
+
+            const gradient = ctx.createLinearGradient(
+                0, y, 0, y + barHeight
+            );
+
+            gradient.addColorStop(0, "#facc15");
+            gradient.addColorStop(0.5, "#c084fc");
+            gradient.addColorStop(1, "#38bdf8");
+
+            ctx.fillStyle = gradient;
+
+            ctx.beginPath();
+
+            ctx.roundRect(
+                x + 2,
+                y,
+                Math.max(1, barWidth - 4),
+                barHeight,
+                5
+            );
+
+            ctx.fill();
+
+        }
+
+    }
+
+    animate();
+
+}
+
+
+// =====================================
+// 10. 啟動播放器
+// =====================================
+
+loadGitHubFiles();
+
+</script>
+
+</body>
+</html>
